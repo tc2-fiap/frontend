@@ -8,6 +8,8 @@ import type {
   MeResponse,
   ModerateReviewRequest,
   NotificationResponse,
+  NotificationSource,
+  NotificationSourceStatus,
   OrderEventResponse,
   OrderResponse,
   PagedResult,
@@ -128,6 +130,14 @@ export const paymentsApi = {
 export const notificationsApi = {
   adminGetByOrder: (orderId: string) => api.get<NotificationResponse[]>(`/api/notifications?orderId=${orderId}`),
   adminAllNotifications: () => api.get<PagedResult<NotificationResponse>>('/api/notifications/admin?pageSize=100'),
+  adminSources: () => api.get<NotificationSourceStatus[]>('/api/notifications/admin/sources'),
+  adminBySource: (source: NotificationSource, query: { page: number; pageSize: number; type?: string; status?: string; from?: string; to?: string }) => {
+    const params = new URLSearchParams({ source, page: String(query.page), pageSize: String(query.pageSize) });
+    for (const key of ['type', 'status', 'from', 'to'] as const) {
+      if (query[key]) params.set(key, query[key]!);
+    }
+    return api.get<PagedResult<NotificationResponse>>(`/api/notifications/admin?${params}`);
+  },
   adminVersion: () => api.get<ServiceVersionResponse>('/api/notifications/version'),
 };
 

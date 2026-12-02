@@ -1,40 +1,35 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { notificationsApi, ordersApi, paymentsApi, usersApi } from '../api/endpoints';
-import type { NotificationResponse, OrderEventResponse, PaymentResponse, UserEventResponse } from '../api/types';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ordersApi, paymentsApi, usersApi } from '../api/endpoints';
+import type { NotificationSource, OrderEventResponse, PaymentResponse, UserEventResponse } from '../api/types';
 import { FilterActions } from '../components/FilterActions';
 import { AdminEventsIcon, ArrowLeftIcon } from '../components/NavIcons';
 import { Pagination } from '../components/Pagination';
 import { SkeletonTableRows } from '../components/Skeleton';
 import { useLocale } from '../i18n/LocaleContext';
 import { formatJson } from '../utils/formatJson';
+import { NotificationSourcesPanel } from '../components/NotificationSourcesPanel';
+import { Tabs } from '../components/Tabs';
 
 const PAGE_SIZE = 20;
 
-type Source = 'users-api' | 'orders-api' | 'payments-api' | 'notifications-api';
-type Kind = 'Event' | 'Message';
+type Source = 'users-api' | 'orders-api' | 'payments-api';
 
 interface UnifiedRow {
   id: string;
   source: Source;
-  kind: Kind;
   label: string;
   timestamp: string;
   payload: string;
-  // Only for notifications: which processor handled it (the Lambda or the cluster itself).
-  processedBy?: 'lambda' | 'lambda-local' | 'local';
 }
 
-// Composed at the view layer from four independent admin endpoints — never
-// a cross-schema join. Each service owns and returns only its own data.
-// See notes.md 30 and 43.
-export function AdminEventsPage() {
+// The general events: composed at the view layer from three independent admin endpoints — never a cross-schema join. Each
+// service owns and returns only its own data. The notifications are on their own tab (NotificationSourcesPanel).
+function GeneralEventsTab() {
   const [rows, setRows] = useState<UnifiedRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [sourceFilter, setSourceFilter] = useState<'all' | Source>('all');
-  const [kindFilter, setKindFilter] = useState<'all' | Kind>('all');
   const [labelFilter, setLabelFilter] = useState('all');
-  const [processedByFilter, setProcessedByFilter] = useState<'all' | 'lambda' | 'lambda-local' | 'local'>('all');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -46,8 +41,7 @@ export function AdminEventsPage() {
       usersApi.adminAllUserEvents(),
       ordersApi.adminAllOrderEvents(),
       paymentsApi.adminAllPayments(),
-      notificationsApi.adminAllNotifications(),
-    ]).then(([usersResult, ordersResult, paymentsResult, notificationsResult]) => {
+    ]).then(([usersResult, ordersResult, paymentsResult]) => {
       const unified: UnifiedRow[] = [];
 
       if (usersResult.status === 'fulfilled') {
@@ -55,7 +49,6 @@ export function AdminEventsPage() {
           ...usersResult.value.items.map((e: UserEventResponse) => ({
             id: `users-${e.id}`,
             source: 'users-api' as const,
-            kind: 'Event' as const,
             label: e.eventType,
             timestamp: e.occurredAtUtc,
             payload: e.payload,
@@ -67,7 +60,6 @@ export function AdminEventsPage() {
           ...ordersResult.value.items.map((e: OrderEventResponse) => ({
             id: `orders-${e.id}`,
             source: 'orders-api' as const,
-            kind: 'Event' as const,
             label: e.eventType,
             timestamp: e.occurredAtUtc,
             payload: e.payload,
@@ -79,27 +71,12 @@ export function AdminEventsPage() {
           ...paymentsResult.value.items.map((p: PaymentResponse) => ({
             id: `payments-${p.id}`,
             source: 'payments-api' as const,
-            kind: 'Event' as const,
             label: `Payment${p.status}`,
             timestamp: p.processedAtUtc,
             payload: p.responsePayload,
           })),
         );
       }
-      if (notificationsResult.status === 'fulfilled') {
-        unified.push(
-          ...notificationsResult.value.items.map((n: NotificationResponse) => ({
-            id: `notifications-${n.id}`,
-            source: 'notifications-api' as const,
-            kind: 'Message' as const,
-            label: n.type,
-            timestamp: n.createdAtUtc,
-            payload: n.providerResponsePayload ?? n.body,
-            processedBy: n.source,
-          })),
-        );
-      }
-
       unified.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
       setRows(unified);
       setLoading(false);
@@ -110,9 +87,7 @@ export function AdminEventsPage() {
 
   function clearFilters() {
     setSourceFilter('all');
-    setKindFilter('all');
     setLabelFilter('all');
-    setProcessedByFilter('all');
     setFrom('');
     setTo('');
     setPage(1);
@@ -122,9 +97,7 @@ export function AdminEventsPage() {
 
   const filtered = rows.filter((r) => {
     if (sourceFilter !== 'all' && r.source !== sourceFilter) return false;
-    if (kindFilter !== 'all' && r.kind !== kindFilter) return false;
     if (labelFilter !== 'all' && r.label !== labelFilter) return false;
-    if (processedByFilter !== 'all' && r.processedBy !== processedByFilter) return false;
     if (from && new Date(r.timestamp) < new Date(from)) return false;
     if (to && new Date(r.timestamp) > new Date(to)) return false;
     return true;
@@ -135,17 +108,9 @@ export function AdminEventsPage() {
 
   return (
     <div>
-      <div className="page-title-row">
-        <h1 className="page-title">
-          <Link to="/catalog" className="page-title-back" aria-label={t('common.backToCatalog')} title={t('common.backToCatalog')}>
-            <ArrowLeftIcon size={20} />
-          </Link>
-          <AdminEventsIcon size={26} />
-          {t('adminEvents.title')}
-        </h1>
+      <div className="filter-actions-row">
         <FilterActions onClear={clearFilters} onRefresh={fetchEvents} />
       </div>
-      <p className="muted">{t('adminEvents.subtitle')}</p>
 
       <div className="card filter-bar">
         <div className="field">
@@ -161,21 +126,6 @@ export function AdminEventsPage() {
             <option value="users-api">users-api</option>
             <option value="orders-api">orders-api</option>
             <option value="payments-api">payments-api</option>
-            <option value="notifications-api">notifications-api</option>
-          </select>
-        </div>
-        <div className="field">
-          <label>{t('adminEvents.filterKind')}</label>
-          <select
-            value={kindFilter}
-            onChange={(e) => {
-              setKindFilter(e.target.value as 'all' | Kind);
-              setPage(1);
-            }}
-          >
-            <option value="all">{t('adminEvents.all')}</option>
-            <option value="Event">{t('adminEvents.kindEvent')}</option>
-            <option value="Message">{t('adminEvents.kindMessage')}</option>
           </select>
         </div>
         <div className="field">
@@ -193,21 +143,6 @@ export function AdminEventsPage() {
                 {l}
               </option>
             ))}
-          </select>
-        </div>
-        <div className="field">
-          <label>{t('adminEvents.filterProcessedBy')}</label>
-          <select
-            value={processedByFilter}
-            onChange={(e) => {
-              setProcessedByFilter(e.target.value as 'all' | 'lambda' | 'lambda-local' | 'local');
-              setPage(1);
-            }}
-          >
-            <option value="all">{t('adminEvents.all')}</option>
-            <option value="lambda">{t('adminEvents.processedByLambda')}</option>
-            <option value="lambda-local">{t('adminEvents.processedByLambdaLocal')}</option>
-            <option value="local">{t('adminEvents.processedByLocal')}</option>
           </select>
         </div>
         <div className="field">
@@ -239,12 +174,11 @@ export function AdminEventsPage() {
           <thead>
             <tr>
               <th>{t('adminEvents.colSource')}</th>
-              <th>{t('adminEvents.colKind')}</th>
               <th>{t('adminEvents.colLabel')}</th>
               <th>{t('adminEvents.colTimestamp')}</th>
             </tr>
           </thead>
-          <SkeletonTableRows rows={8} columns={4} />
+          <SkeletonTableRows rows={8} columns={3} />
         </table>
       ) : filtered.length === 0 ? (
         <p className="empty-state">{t('adminEvents.empty')}</p>
@@ -254,7 +188,6 @@ export function AdminEventsPage() {
             <thead>
               <tr>
                 <th>{t('adminEvents.colSource')}</th>
-                <th>{t('adminEvents.colKind')}</th>
                 <th>{t('adminEvents.colLabel')}</th>
                 <th>{t('adminEvents.colTimestamp')}</th>
               </tr>
@@ -266,23 +199,12 @@ export function AdminEventsPage() {
                     <td>
                       <span className={`badge source-${row.source}`}>{row.source}</span>
                     </td>
-                    <td>{row.kind === 'Event' ? t('adminEvents.kindEvent') : t('adminEvents.kindMessage')}</td>
-                    <td>
-                      {row.label}
-                      {row.processedBy && (
-                        <>
-                          {' '}
-                          <span className={`badge processed-${row.processedBy}`} title={t('adminEvents.processedByHint')}>
-                            {t(row.processedBy === 'lambda' ? 'adminEvents.processedByLambda' : 'adminEvents.processedByLocal')}
-                          </span>
-                        </>
-                      )}
-                    </td>
+                    <td>{row.label}</td>
                     <td>{new Date(row.timestamp).toLocaleString()}</td>
                   </tr>
                   {expandedId === row.id && (
                     <tr>
-                      <td colSpan={4}>
+                      <td colSpan={3}>
                         <pre className="payload">{formatJson(row.payload)}</pre>
                       </td>
                     </tr>
@@ -293,6 +215,58 @@ export function AdminEventsPage() {
           </table>
           <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
         </>
+      )}
+    </div>
+  );
+}
+
+const SOURCES: NotificationSource[] = ['local', 'lambda-local', 'lambda'];
+
+// Two tabs: the services' general events, and the notifications (one sub-tab per place they are processed and stored). Tab and
+// sub-tab live in the URL, so a link opens the same view: /admin/events?tab=notifications&source=lambda.
+export function AdminEventsPage() {
+  const { t } = useLocale();
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'notifications' ? 'notifications' : 'general';
+  const sourceParam = params.get('source');
+  const source = SOURCES.includes(sourceParam as NotificationSource) ? (sourceParam as NotificationSource) : null;
+
+  function update(next: Record<string, string | null>) {
+    const merged = new URLSearchParams(params);
+    for (const [key, value] of Object.entries(next)) {
+      if (value === null) merged.delete(key);
+      else merged.set(key, value);
+    }
+    setParams(merged, { replace: true });
+  }
+
+  return (
+    <div>
+      <div className="page-title-row">
+        <h1 className="page-title">
+          <Link to="/catalog" className="page-title-back" aria-label={t('common.backToCatalog')} title={t('common.backToCatalog')}>
+            <ArrowLeftIcon size={20} />
+          </Link>
+          <AdminEventsIcon size={26} />
+          {t('adminEvents.title')}
+        </h1>
+      </div>
+      <p className="muted">{t('adminEvents.subtitle')}</p>
+
+      <Tabs
+        items={[
+          { id: 'general', label: t('adminEvents.tabGeneral') },
+          { id: 'notifications', label: t('adminEvents.tabNotifications') },
+        ]}
+        active={tab}
+        onChange={(id) => update({ tab: id === 'general' ? null : id })}
+        ariaLabel={t('adminEvents.tabsLabel')}
+      />
+
+      {tab === 'general' ? (
+        <GeneralEventsTab />
+      ) : (
+        <NotificationSourcesPanel source={source} onSourceChange={(s) => update({ tab: 'notifications', source: s })} />
       )}
     </div>
   );

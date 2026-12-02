@@ -7,12 +7,8 @@ import { SkeletonCard } from '../components/Skeleton';
 import { useLocale } from '../i18n/LocaleContext';
 import { formatPrice } from '../utils/currency';
 import { formatJson } from '../utils/formatJson';
+import { processedByLabelKey } from '../api/processedBy';
 
-const PROCESSED_BY_LABEL: Record<string, string> = {
-  lambda: 'adminEvents.processedByLambda',
-  'lambda-local': 'adminEvents.processedByLambdaLocal',
-  local: 'adminEvents.processedByLocal',
-};
 
 // Composed at the view layer from four independent admin endpoints — never
 // a cross-schema join. Each service owns and returns only its own data.
@@ -146,8 +142,9 @@ export function AdminOrderDetailPage() {
                 channel: t(`channel.${notification.channel}`),
               })}{' '}
               — <span className={`badge ${notification.status.toLowerCase()}`}>{t(`status.${notification.status}`)}</span>{' '}
+              <span className={`badge source-${notification.origin}`}>{notification.origin}</span>{' '}
               <span className={`badge processed-${notification.source}`} title={t('adminEvents.processedByHint')}>
-                {t(PROCESSED_BY_LABEL[notification.source] ?? 'adminEvents.processedByLocal')}
+                {t(processedByLabelKey(notification.source))}
               </span>
             </p>
             <p className="muted">"{notification.subject}" — {notification.body}</p>

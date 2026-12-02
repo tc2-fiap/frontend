@@ -112,6 +112,21 @@ export interface NotificationResponse {
   // Who processed it: the function on AWS ('lambda'), the same function on the local stand-in ('lambda-local') or
   // notifications-api itself inside the cluster ('local').
   source: 'lambda' | 'lambda-local' | 'local';
+  // The service that did the processing: notifications-api for 'local', notifications-function for both Lambda variants.
+  origin: 'notifications-api' | 'notifications-function';
+}
+
+export type NotificationSource = 'local' | 'lambda-local' | 'lambda';
+
+// Whether one notification source can be listed in this installation and, if not, why (reason codes come from notifications-api).
+export interface NotificationSourceStatus {
+  source: NotificationSource;
+  origin: 'notifications-api' | 'notifications-function';
+  state: 'available' | 'disabled' | 'unreachable';
+  reason: 'not-configured' | 'unreachable' | 'access-denied' | 'table-missing' | 'error' | null;
+  detail: string | null;
+  // True when new notifications are being written there in the current Helm mode; false means only the history is listed.
+  processing: boolean;
 }
 
 export interface QuotationResponse {
