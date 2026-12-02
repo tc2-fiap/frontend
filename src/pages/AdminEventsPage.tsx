@@ -22,7 +22,7 @@ interface UnifiedRow {
   timestamp: string;
   payload: string;
   // Only for notifications: which processor handled it (the Lambda or the cluster itself).
-  processedBy?: 'lambda' | 'local';
+  processedBy?: 'lambda' | 'lambda-local' | 'local';
 }
 
 // Composed at the view layer from four independent admin endpoints — never
@@ -34,7 +34,7 @@ export function AdminEventsPage() {
   const [sourceFilter, setSourceFilter] = useState<'all' | Source>('all');
   const [kindFilter, setKindFilter] = useState<'all' | Kind>('all');
   const [labelFilter, setLabelFilter] = useState('all');
-  const [processedByFilter, setProcessedByFilter] = useState<'all' | 'lambda' | 'local'>('all');
+  const [processedByFilter, setProcessedByFilter] = useState<'all' | 'lambda' | 'lambda-local' | 'local'>('all');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -200,12 +200,13 @@ export function AdminEventsPage() {
           <select
             value={processedByFilter}
             onChange={(e) => {
-              setProcessedByFilter(e.target.value as 'all' | 'lambda' | 'local');
+              setProcessedByFilter(e.target.value as 'all' | 'lambda' | 'lambda-local' | 'local');
               setPage(1);
             }}
           >
             <option value="all">{t('adminEvents.all')}</option>
             <option value="lambda">{t('adminEvents.processedByLambda')}</option>
+            <option value="lambda-local">{t('adminEvents.processedByLambdaLocal')}</option>
             <option value="local">{t('adminEvents.processedByLocal')}</option>
           </select>
         </div>

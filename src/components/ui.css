@@ -333,6 +333,11 @@
   color: var(--color-warning);
 }
 
+.badge.processed-lambda-local {
+  background: rgba(139, 92, 246, 0.15);
+  color: var(--color-accent, #8b5cf6);
+}
+
 .badge.processed-local {
   background: rgba(34, 211, 238, 0.15);
   color: var(--color-success);
