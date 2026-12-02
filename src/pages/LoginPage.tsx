@@ -29,7 +29,8 @@ export function LoginPage() {
     setError(null);
     setSubmitting(true);
     try {
-      const result = await usersApi.login(email, password);
+      // Pasted credentials often carry a stray space or newline at the edges; the backend would take it literally.
+      const result = await usersApi.login(email.trim(), password.trim());
       login(result.accessToken);
       navigate('/catalog');
     } catch (err) {

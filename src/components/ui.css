@@ -328,6 +328,16 @@
   color: var(--color-danger);
 }
 
+.badge.processed-lambda {
+  background: rgba(245, 165, 36, 0.15);
+  color: var(--color-warning);
+}
+
+.badge.processed-local {
+  background: rgba(34, 211, 238, 0.15);
+  color: var(--color-success);
+}
+
 .badge.reachable {
   background: rgba(34, 211, 238, 0.15);
   color: var(--color-success);

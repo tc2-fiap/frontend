@@ -21,8 +21,11 @@ export function RegisterPage() {
     setError(null);
     setSubmitting(true);
     try {
-      await usersApi.register(name, email, password);
-      const result = await usersApi.login(email, password);
+      // Same as the login page: trim pasted edges so what is registered is what will be typed later.
+      const cleanEmail = email.trim();
+      const cleanPassword = password.trim();
+      await usersApi.register(name, cleanEmail, cleanPassword);
+      const result = await usersApi.login(cleanEmail, cleanPassword);
       login(result.accessToken);
       navigate('/catalog');
     } catch (err) {

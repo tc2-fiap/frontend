@@ -21,6 +21,8 @@ interface UnifiedRow {
   label: string;
   timestamp: string;
   payload: string;
+  // Only for notifications: which processor handled it (the Lambda or the cluster itself).
+  processedBy?: 'lambda' | 'local';
 }
 
 // Composed at the view layer from four independent admin endpoints — never
@@ -32,6 +34,7 @@ export function AdminEventsPage() {
   const [sourceFilter, setSourceFilter] = useState<'all' | Source>('all');
   const [kindFilter, setKindFilter] = useState<'all' | Kind>('all');
   const [labelFilter, setLabelFilter] = useState('all');
+  const [processedByFilter, setProcessedByFilter] = useState<'all' | 'lambda' | 'local'>('all');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -92,6 +95,7 @@ export function AdminEventsPage() {
             label: n.type,
             timestamp: n.createdAtUtc,
             payload: n.providerResponsePayload ?? n.body,
+            processedBy: n.source,
           })),
         );
       }
@@ -108,6 +112,7 @@ export function AdminEventsPage() {
     setSourceFilter('all');
     setKindFilter('all');
     setLabelFilter('all');
+    setProcessedByFilter('all');
     setFrom('');
     setTo('');
     setPage(1);
@@ -119,6 +124,7 @@ export function AdminEventsPage() {
     if (sourceFilter !== 'all' && r.source !== sourceFilter) return false;
     if (kindFilter !== 'all' && r.kind !== kindFilter) return false;
     if (labelFilter !== 'all' && r.label !== labelFilter) return false;
+    if (processedByFilter !== 'all' && r.processedBy !== processedByFilter) return false;
     if (from && new Date(r.timestamp) < new Date(from)) return false;
     if (to && new Date(r.timestamp) > new Date(to)) return false;
     return true;
@@ -190,6 +196,20 @@ export function AdminEventsPage() {
           </select>
         </div>
         <div className="field">
+          <label>{t('adminEvents.filterProcessedBy')}</label>
+          <select
+            value={processedByFilter}
+            onChange={(e) => {
+              setProcessedByFilter(e.target.value as 'all' | 'lambda' | 'local');
+              setPage(1);
+            }}
+          >
+            <option value="all">{t('adminEvents.all')}</option>
+            <option value="lambda">{t('adminEvents.processedByLambda')}</option>
+            <option value="local">{t('adminEvents.processedByLocal')}</option>
+          </select>
+        </div>
+        <div className="field">
           <label>{t('adminEvents.filterFrom')}</label>
           <input
             type="date"
@@ -246,7 +266,17 @@ export function AdminEventsPage() {
                       <span className={`badge source-${row.source}`}>{row.source}</span>
                     </td>
                     <td>{row.kind === 'Event' ? t('adminEvents.kindEvent') : t('adminEvents.kindMessage')}</td>
-                    <td>{row.label}</td>
+                    <td>
+                      {row.label}
+                      {row.processedBy && (
+                        <>
+                          {' '}
+                          <span className={`badge processed-${row.processedBy}`} title={t('adminEvents.processedByHint')}>
+                            {t(row.processedBy === 'lambda' ? 'adminEvents.processedByLambda' : 'adminEvents.processedByLocal')}
+                          </span>
+                        </>
+                      )}
+                    </td>
                     <td>{new Date(row.timestamp).toLocaleString()}</td>
                   </tr>
                   {expandedId === row.id && (

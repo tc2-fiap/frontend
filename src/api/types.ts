@@ -99,6 +99,8 @@ export interface NotificationResponse {
   providerRequestPayload: string | null;
   providerResponsePayload: string | null;
   createdAtUtc: string;
+  // Who processed it: the AWS Lambda ('lambda') or notifications-api itself inside the cluster ('local').
+  source: 'lambda' | 'local';
 }
 
 export interface QuotationResponse {

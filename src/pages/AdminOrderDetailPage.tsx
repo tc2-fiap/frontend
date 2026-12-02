@@ -139,7 +139,10 @@ export function AdminOrderDetailPage() {
                 recipient: notification.recipient,
                 channel: t(`channel.${notification.channel}`),
               })}{' '}
-              — <span className={`badge ${notification.status.toLowerCase()}`}>{t(`status.${notification.status}`)}</span>
+              — <span className={`badge ${notification.status.toLowerCase()}`}>{t(`status.${notification.status}`)}</span>{' '}
+              <span className={`badge processed-${notification.source}`} title={t('adminEvents.processedByHint')}>
+                {t(notification.source === 'lambda' ? 'adminEvents.processedByLambda' : 'adminEvents.processedByLocal')}
+              </span>
             </p>
             <p className="muted">"{notification.subject}" — {notification.body}</p>
             {notification.providerResponsePayload && (
