@@ -15,6 +15,10 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
+    ignore:
+      # Odd Node majors are never LTS and lose support within months (Node 25 reached end of life in June 2026). Only even majors are followed.
+      - dependency-name: "node"
+        versions: ["25.x", "27.x", "29.x"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

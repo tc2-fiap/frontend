@@ -1,5 +1,5 @@
 # Base images are pinned by digest so a build is reproducible; Dependabot (docker ecosystem) proposes the bumps.
-FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS build
+FROM node:26-alpine@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f AS build
 WORKDIR /src
 
 # git is needed only to bake this build's own commit SHA into the bundle
