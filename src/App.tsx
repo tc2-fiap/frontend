@@ -5,6 +5,7 @@ import { RequireAdmin, RequireAuth, RequireGuest } from './components/RouteGuard
 import { useAuth } from './auth/AuthContext';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
+import { GamePage } from './pages/GamePage';
 import { CatalogPage } from './pages/CatalogPage';
 import { CartPage } from './pages/CartPage';
 import { CheckoutPage } from './pages/CheckoutPage';
@@ -34,6 +35,7 @@ export function App() {
 
           <Route element={<RequireAuth />}>
             <Route path="/catalog" element={<CatalogPage />} />
+            <Route path="/catalog/:id" element={<GamePage />} />
             <Route path="/cart" element={<CartPage />} />
             <Route path="/checkout" element={<CheckoutPage />} />
             <Route path="/library" element={<LibraryPage />} />

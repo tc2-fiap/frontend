@@ -26,6 +26,10 @@ export interface GameResponse {
   description: string | null;
   coverImageUrl: string | null;
   createdAtUtc: string;
+  // Mean of the visible reviews (null while there are none) and how many. A derived copy the backend
+  // recomputes asynchronously after each review change, so it can lag a review by a moment.
+  ratingAverage: number | null;
+  ratingCount: number;
 }
 
 export interface CreateGameRequest {
@@ -142,4 +146,45 @@ export interface PagedResult<T> {
   totalPages: number;
   hasPreviousPage: boolean;
   hasNextPage: boolean;
+}
+
+export type ModerationReasonCode = 'Spam' | 'Offensive' | 'OffTopic' | 'Spoiler' | 'Other';
+
+export interface ReviewModeration {
+  reasonCode: ModerationReasonCode;
+  note: string | null;
+  moderatedAtUtc: string;
+}
+
+export interface ReviewResponse {
+  id: string;
+  gameId: string;
+  userId: string;
+  // Resolved by users-api (first name and the initial of the last), never supplied by the client.
+  authorName: string;
+  rating: number;
+  comment: string | null;
+  createdAtUtc: string;
+  updatedAtUtc: string | null;
+  // Whether the author had bought the game when the review was last saved; null = could not be checked.
+  purchased: boolean | null;
+  status: 'Visible' | 'Removed';
+  // Only present for admins and for the review's own author.
+  moderation: ReviewModeration | null;
+}
+
+export interface ReviewSummary {
+  gameId: string;
+  reviewCount: number;
+  averageRating: number;
+}
+
+export interface UpsertReviewRequest {
+  rating: number;
+  comment: string | null;
+}
+
+export interface ModerateReviewRequest {
+  reasonCode: ModerationReasonCode;
+  note: string;
 }

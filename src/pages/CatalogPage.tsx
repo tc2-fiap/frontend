@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { catalogApi, ordersApi } from '../api/endpoints';
 import { ApiError } from '../api/client';
 import type { GameResponse } from '../api/types';
 import { FilterActions } from '../components/FilterActions';
 import { CatalogIcon, CheckoutIcon, ColumnsIcon, PlusIcon, SortIcon, TrashIcon } from '../components/NavIcons';
 import { Pagination } from '../components/Pagination';
+import { StarDisplay } from '../components/StarRating';
 import { PriceRangeSlider } from '../components/PriceRangeSlider';
 import { SkeletonGameCard } from '../components/Skeleton';
 import { useCart } from '../cart/CartContext';
@@ -24,7 +25,7 @@ const GRID_COLS_OPTIONS = [2, 3, 4, 5, 6];
 const CARD_ICON_SIZES: Record<number, number> = { 2: 16, 3: 16, 4: 18, 5: 20, 6: 22 };
 
 type OwnedFilter = 'all' | 'owned' | 'not-owned';
-type SortBy = 'createdAt' | 'price' | 'platform' | 'genre' | 'title';
+type SortBy = 'createdAt' | 'price' | 'platform' | 'genre' | 'title' | 'rating';
 type SortDir = 'asc' | 'desc';
 
 function initialGridCols(): number {
@@ -57,6 +58,8 @@ export function CatalogPage() {
   const [ownedFilter, setOwnedFilter] = useState<OwnedFilter>('all');
   const [sortBy, setSortBy] = useState<SortBy>('createdAt');
   const [sortDir, setSortDir] = useState<SortDir>('asc');
+  // 0 = any rating; otherwise only games whose average is at least this many stars.
+  const [minRating, setMinRating] = useState(0);
   const [page, setPage] = useState(1);
   const [gridCols, setGridCols] = useState(initialGridCols);
   const [densityMenuOpen, setDensityMenuOpen] = useState(false);
@@ -118,13 +121,14 @@ export function CatalogPage() {
         maxPrice: debouncedMaxPrice < priceBounds.max ? debouncedMaxPrice : undefined,
         sortBy,
         sortDir,
+        minRating: minRating > 0 ? minRating : undefined,
       })
       .then((result) => setGames(result.items))
       .catch((err) => setError(err instanceof ApiError ? err.message : t('catalog.loadError')))
       .finally(() => setHasLoadedOnce(true));
   }
 
-  useEffect(fetchGames, [debouncedSearch, genreFilter, platformFilter, debouncedMinPrice, debouncedMaxPrice, priceBounds, sortBy, sortDir, t]);
+  useEffect(fetchGames, [debouncedSearch, genreFilter, platformFilter, debouncedMinPrice, debouncedMaxPrice, priceBounds, sortBy, sortDir, minRating, t]);
 
   const filtered = games.filter((g) => {
     const owned = ownedIds.has(g.id);
@@ -145,6 +149,7 @@ export function CatalogPage() {
     setMaxPrice(priceBounds.max);
     setSortBy('createdAt');
     setSortDir('asc');
+    setMinRating(0);
     setOwnedFilter('all');
     setPage(1);
   }
@@ -290,6 +295,23 @@ export function CatalogPage() {
               />
             </div>
             <div className="field">
+              <label>{t('catalog.filterMinRating')}</label>
+              <select
+                value={minRating}
+                onChange={(e) => {
+                  setMinRating(Number(e.target.value));
+                  setPage(1);
+                }}
+              >
+                <option value={0}>{t('catalog.minRatingAny')}</option>
+                {[4, 3, 2, 1].map((stars) => (
+                  <option key={stars} value={stars}>
+                    {t('catalog.minRatingFrom', { stars })}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
               <label>{t('catalog.filterOwned')}</label>
               <select
                 value={ownedFilter}
@@ -309,7 +331,10 @@ export function CatalogPage() {
                 <select
                   value={sortBy}
                   onChange={(e) => {
-                    setSortBy(e.target.value as SortBy);
+                    const next = e.target.value as SortBy;
+                    setSortBy(next);
+                    // Picking "Rating" starts with the best-rated first; the other sorts keep their own direction.
+                    if (next === 'rating') setSortDir('desc');
                     setPage(1);
                   }}
                 >
@@ -318,11 +343,20 @@ export function CatalogPage() {
                   <option value="platform">{t('catalog.sortPlatform')}</option>
                   <option value="genre">{t('catalog.sortGenre')}</option>
                   <option value="title">{t('catalog.sortTitle')}</option>
+                  <option value="rating">{t('catalog.sortRating')}</option>
                 </select>
                 <button
                   type="button"
                   className="icon-btn"
-                  aria-label={sortDir === 'asc' ? t('catalog.sortDirAsc') : t('catalog.sortDirDesc')}
+                  aria-label={
+                    sortBy === 'rating'
+                      ? sortDir === 'desc'
+                        ? t('catalog.sortRatingBest')
+                        : t('catalog.sortRatingWorst')
+                      : sortDir === 'asc'
+                        ? t('catalog.sortDirAsc')
+                        : t('catalog.sortDirDesc')
+                  }
                   onClick={() => {
                     setSortDir((dir) => (dir === 'asc' ? 'desc' : 'asc'));
                     setPage(1);
@@ -333,6 +367,9 @@ export function CatalogPage() {
                   </span>
                 </button>
               </div>
+              {sortBy === 'rating' && (
+                <span className="muted sort-hint">{sortDir === 'desc' ? t('catalog.sortRatingBest') : t('catalog.sortRatingWorst')}</span>
+              )}
             </div>
           </div>
 
@@ -354,10 +391,15 @@ export function CatalogPage() {
                           {game.title.charAt(0)}
                         </div>
                       )}
-                      <h3>{game.title}</h3>
+                      <h3>
+                        <Link to={`/catalog/${game.id}`} className="game-card-link">
+                          {game.title}
+                        </Link>
+                      </h3>
                       <div className="meta">
                         {game.genre} · {game.platform}
                       </div>
+                      <StarDisplay value={game.ratingAverage} count={game.ratingCount} size={14} />
                       <div className="price">{formatPrice(amount, currency)}</div>
                       {owned ? (
                         <span className="badge paid">{t('catalog.owned')}</span>

@@ -5,6 +5,7 @@ import type {
   GameResponse,
   LibraryItemResponse,
   LoginResponse,
+  ModerateReviewRequest,
   NotificationResponse,
   OrderEventResponse,
   OrderResponse,
@@ -13,8 +14,11 @@ import type {
   PaymentResponse,
   PodResponse,
   QuotationResponse,
+  ReviewResponse,
+  ReviewSummary,
   ServiceVersionResponse,
   UpdateGameRequest,
+  UpsertReviewRequest,
   UserEventResponse,
   UserResponse,
 } from './types';
@@ -54,6 +58,7 @@ export const catalogApi = {
     maxPrice?: number;
     sortBy?: string;
     sortDir?: string;
+    minRating?: number;
   }) => api.get<PagedResult<GameResponse>>(`/api/catalog${toQueryString({ pageSize: 100, ...params })}`),
   get: (id: string) => api.get<GameResponse>(`/api/catalog/${id}`),
   create: (body: CreateGameRequest) => api.post<GameResponse>('/api/catalog', body),
@@ -61,6 +66,21 @@ export const catalogApi = {
   delete: (id: string) => api.delete<void>(`/api/catalog/${id}`),
   quotation: () => api.get<QuotationResponse>('/api/quotations/usd-brl'),
   adminVersion: () => api.get<ServiceVersionResponse>('/api/catalog/version'),
+};
+
+// Reviews of a game (catalog-api). Everything that matters — who the author is, the "bought it" flag, whether a
+// review was moderated — is decided by the server; the client only sends a rating and a comment.
+export const reviewsApi = {
+  list: (gameId: string, params?: { page?: number; pageSize?: number }) =>
+    api.get<PagedResult<ReviewResponse>>(`/api/catalog/${gameId}/reviews${toQueryString({ pageSize: 10, ...params })}`),
+  summary: (gameId: string) => api.get<ReviewSummary>(`/api/catalog/${gameId}/reviews/summary`),
+  save: (gameId: string, body: UpsertReviewRequest) => api.put<ReviewResponse>(`/api/catalog/${gameId}/reviews/mine`, body),
+  removeMine: (gameId: string) => api.delete<void>(`/api/catalog/${gameId}/reviews/mine`),
+  // Admin only: take another user's review down, with a criterion and a mandatory reason, or put it back.
+  moderate: (gameId: string, reviewId: string, body: ModerateReviewRequest) =>
+    api.delete<ReviewResponse>(`/api/catalog/${gameId}/reviews/${reviewId}`, body),
+  restore: (gameId: string, reviewId: string) =>
+    api.post<ReviewResponse>(`/api/catalog/${gameId}/reviews/${reviewId}/restore`),
 };
 
 export const ordersApi = {
