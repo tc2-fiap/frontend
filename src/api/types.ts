@@ -6,9 +6,15 @@ export interface UserResponse {
   createdAtUtc: string;
 }
 
+// The token itself is not here on purpose: it travels only in the HttpOnly cookie.
 export interface LoginResponse {
-  accessToken: string;
   expiresAtUtc: string;
+}
+
+export interface MeResponse {
+  id: string;
+  email: string;
+  role: 'Player' | 'Admin';
 }
 
 export interface AuthConfig {

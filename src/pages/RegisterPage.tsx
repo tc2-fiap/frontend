@@ -25,8 +25,8 @@ export function RegisterPage() {
       const cleanEmail = email.trim();
       const cleanPassword = password.trim();
       await usersApi.register(name, cleanEmail, cleanPassword);
-      const result = await usersApi.login(cleanEmail, cleanPassword);
-      login(result.accessToken);
+      await usersApi.login(cleanEmail, cleanPassword);
+      await login();
       navigate('/catalog');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('register.genericError'));

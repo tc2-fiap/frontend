@@ -2,20 +2,9 @@
 // puts users/catalog/orders/payments/notifications behind the same host,
 // so this app never needs a service-specific port or hostname. See
 // instructions.md §7.
-
-const TOKEN_KEY = 'fiap-games.token';
-
-export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
-}
-
-export function setToken(token: string): void {
-  localStorage.setItem(TOKEN_KEY, token);
-}
-
-export function clearToken(): void {
-  localStorage.removeItem(TOKEN_KEY);
-}
+//
+// Authentication: an HttpOnly, SameSite=Strict cookie set by users-api at login. There is no token in localStorage or
+// anywhere else a script can read, so an XSS cannot steal the session.
 
 export class ApiError extends Error {
   status: number;
@@ -27,14 +16,13 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const token = getToken();
   const headers = new Headers(options.headers);
   headers.set('Content-Type', 'application/json');
-  if (token) {
-    headers.set('Authorization', `Bearer ${token}`);
-  }
+  // The session is an HttpOnly cookie the browser attaches by itself: this code never sees the token. A write
+  // authenticated by that cookie must also carry this header, which a cross-site page cannot add (CSRF, notes.md 111).
+  headers.set('X-Requested-With', 'fiap-web');
 
-  const response = await fetch(path, { ...options, headers });
+  const response = await fetch(path, { ...options, headers, credentials: 'same-origin' });
 
   if (response.status === 204) {
     return undefined as T;

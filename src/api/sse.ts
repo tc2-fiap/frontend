@@ -1,19 +1,13 @@
-import { getToken } from './client';
 import type { OrderResponse } from './types';
 
-// A hand-rolled SSE reader instead of the browser's EventSource: EventSource
-// can't send an Authorization header, and putting the JWT in the URL as a
-// workaround would leak it into server logs and browser history.
+// A hand-rolled SSE reader (fetch + stream) instead of the browser's EventSource, so the abort signal and the
+// frame parsing stay under our control. The HttpOnly session cookie goes along with the request on its own.
 export function streamOrderStatus(
   orderId: string,
   onStatus: (status: OrderResponse['status']) => void,
   signal: AbortSignal,
 ): void {
-  const token = getToken();
-  const headers: HeadersInit = {};
-  if (token) headers.Authorization = `Bearer ${token}`;
-
-  fetch(`/api/orders/${orderId}/stream`, { headers, signal })
+  fetch(`/api/orders/${orderId}/stream`, { credentials: 'same-origin', signal })
     .then(async (response) => {
       if (!response.ok || !response.body) return;
 

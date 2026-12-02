@@ -30,8 +30,8 @@ export function LoginPage() {
     setSubmitting(true);
     try {
       // Pasted credentials often carry a stray space or newline at the edges; the backend would take it literally.
-      const result = await usersApi.login(email.trim(), password.trim());
-      login(result.accessToken);
+      await usersApi.login(email.trim(), password.trim());
+      await login();
       navigate('/catalog');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('login.genericError'));
@@ -43,8 +43,8 @@ export function LoginPage() {
   async function handleGoogleToken(idToken: string) {
     setError(null);
     try {
-      const result = await usersApi.loginWithGoogle(idToken);
-      login(result.accessToken);
+      await usersApi.loginWithGoogle(idToken);
+      await login();
       navigate('/catalog');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('login.googleError'));
