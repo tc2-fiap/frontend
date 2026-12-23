@@ -13,7 +13,7 @@ RUN npm ci
 COPY . .
 RUN BUILD_SHA="$(git rev-parse HEAD)" BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)" npm run build
 
-FROM nginx:stable-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3 AS runtime
+FROM nginx:stable-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce AS runtime
 
 # The 1.27 image this replaced carried 3 critical and 74 high advisories (openssl, libxml2, libexpat); the stable line plus
 # the fixes Alpine has published since leaves none (notes.md 110).
